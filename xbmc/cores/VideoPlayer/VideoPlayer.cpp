@@ -3450,8 +3450,12 @@ void CVideoPlayer::HandlePlaySpeed()
     {
       bool check = true;
 
+      // tempo is normal playback at a different clock speed: every frame is
+      // decoded and shown, so there is no ff/rw lag to catch up on
+      if (DVD_IsTempoSpeed(m_playSpeed))
+        check = false;
       // only check if we have video
-      if (m_CurrentVideo.id < 0 || m_CurrentVideo.syncState != IDVDStreamPlayer::SYNC_INSYNC)
+      else if (m_CurrentVideo.id < 0 || m_CurrentVideo.syncState != IDVDStreamPlayer::SYNC_INSYNC)
         check = false;
       // video message queue either initiated or already seen eof
       else if (m_CurrentVideo.inited == false && m_playSpeed >= 0)
@@ -4639,10 +4643,13 @@ void CVideoPlayer::HandleMessages()
         pvrinputstream->Pause(speed == 0);
       }
 
-      // do a seek after rewind, clock is not in sync with current pts
+      // do a seek after rewind, clock is not in sync with current pts.
+      // Not after tempo: the clock stayed in step with the pts, and a trickplay
+      // seek would skip back to the last keyframe.
       if ((speed == DVD_PLAYSPEED_NORMAL) &&
           (m_playSpeed != DVD_PLAYSPEED_NORMAL) &&
-          (m_playSpeed != DVD_PLAYSPEED_PAUSE))
+          (m_playSpeed != DVD_PLAYSPEED_PAUSE) &&
+          !DVD_IsTempoSpeed(m_playSpeed))
       {
         double iTime = m_VideoPlayerVideo->GetCurrentPts();
         if (iTime == DVD_NOPTS_VALUE)
